@@ -1,0 +1,14 @@
+fastapi==0.165.1
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+email-validator==2.4.0
+python-multipart==0.0.34
+supabase==2.34.1
+# HS256 access/refresh tokens for our own auth
+PyJWT==2.15.1
+firebase-admin==7.8.0
+# AES-256-CBC for ZEGO token04 generation (also pulled in by firebase-admin)
+cryptography==51.0.1
+httpx==0.28.1
