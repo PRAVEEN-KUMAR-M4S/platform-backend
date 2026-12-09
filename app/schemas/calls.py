@@ -8,7 +8,7 @@ CallType = Literal["audio", "video"]
 
 
 class CallCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     callee_id: UUID = Field(description="User id of the person being called")
     call_type: CallType = "video"

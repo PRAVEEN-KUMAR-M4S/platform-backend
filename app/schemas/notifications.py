@@ -9,12 +9,12 @@ DevicePlatform = Literal["android", "ios", "web", "unknown"]
 class DeviceTokenRegister(BaseModel):
     """Body for registering (or re-registering) a device token.
 
-    `extra="forbid"` matters: the owner is always taken from the verified access
-    token, so a client that tries to send its own `user_id` gets a 422 instead of
-    having it silently ignored.
+    Unknown keys are ignored, not rejected: extra client fields must not fail
+    registration with a 422. This is safe because the owner is always taken from the
+    verified access token, so a client-supplied `user_id` is never read.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     token: str = Field(min_length=10, max_length=4096, description="FCM registration token")
     platform: DevicePlatform = "unknown"
