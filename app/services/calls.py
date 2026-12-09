@@ -12,7 +12,7 @@ from uuid import uuid4
 from supabase import Client
 
 from app.services.device_tokens import list_device_tokens
-from app.services.push import PushNotConfigured, send_push
+from app.services.push import PushNotConfigured, send_data_push, send_push
 
 TABLE = "calls"
 
@@ -183,22 +183,22 @@ def ring_callee(client: Client, call: dict, caller_name: str) -> int:
         )
         return 0
 
+    # Data-only on purpose: a `notification` block makes Android draw the push
+    # itself while the app is backgrounded or killed, and the app then never runs
+    # its FCM service, so the native call screen cannot open. These keys are what
+    # that service reads to build the ringing session.
     payload = {
         "type": "incoming_call",
         "call_id": str(call["id"]),
         "room_id": call["room_id"],
         "call_type": call["call_type"],
         "caller_id": str(call["caller_id"]),
+        "caller_name": caller_name,
     }
     delivered = 0
     for row in tokens:
         try:
-            send_push(
-                row["token"],
-                f"Incoming {call['call_type']} call",
-                caller_name,
-                payload,
-            )
+            send_data_push(row["token"], payload)
             delivered += 1
         except PushNotConfigured as exc:
             logger.warning("Push is not configured, cannot ring callee: %s", exc)

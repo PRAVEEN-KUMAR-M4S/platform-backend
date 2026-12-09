@@ -51,3 +51,41 @@ def send_push(
         ),
     )
     return messaging.send(message)
+
+
+def send_data_push(
+    token: str,
+    data: dict[str, str],
+    ttl_seconds: int = 60,
+) -> str:
+    """Send one data-only, high-priority message and return the FCM message id.
+
+    This is the call path. No `notification` block is sent on purpose: with one,
+    Android builds the notification itself and never wakes the app, so the native
+    call screen cannot appear. A data-only message runs the app's own FCM service
+    even when the app is backgrounded or killed, and it can then ring and show the
+    full-screen call UI. High priority is required as well: Android 12+ only lets
+    such a process start a call foreground service at high priority.
+
+    `ttl_seconds` keeps an undelivered call push from ringing long after the call
+    ended: FCM drops it when the device stays offline past that point.
+    """
+    if not data:
+        raise ValueError("A data-only push needs at least one key")
+
+    _ensure_firebase_app()
+
+    message = messaging.Message(
+        token=token,
+        data={key: str(value) for key, value in data.items()},
+        android=messaging.AndroidConfig(
+            priority="high",
+            ttl=ttl_seconds,
+            direct_boot_ok=False,
+        ),
+        apns=messaging.APNSConfig(
+            headers={"apns-priority": "10"},
+            payload=messaging.APNSPayload(aps=messaging.Aps(content_available=True)),
+        ),
+    )
+    return messaging.send(message)
