@@ -5,6 +5,7 @@ Every query is scoped by the authenticated user: a participant lookup filters on
 the transition legal (e.g. accept also filters `callee_id` + `status='ringing'`).
 """
 
+import logging
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -14,6 +15,8 @@ from app.services.device_tokens import list_device_tokens
 from app.services.push import PushNotConfigured, send_push
 
 TABLE = "calls"
+
+logger = logging.getLogger(__name__)
 
 
 class CallNotFound(Exception):
@@ -158,9 +161,26 @@ def ring_callee(client: Client, call: dict, caller_name: str) -> int:
     Never raises on a delivery problem: the call row exists either way and the client
     polls `GET /calls/{id}` as a fallback. Returns how many devices were reached.
     """
+    callee_id = str(call["callee_id"])
     try:
-        tokens = list_device_tokens(client, call["callee_id"])
-    except Exception:
+        tokens = list_device_tokens(client, callee_id)
+    except Exception as exc:
+        logger.warning(
+            "Could not load device tokens for callee %s (call %s): %s",
+            callee_id,
+            call["id"],
+            exc,
+        )
+        return 0
+
+    if not tokens:
+        # The usual cause: the callee never registered an FCM token (its
+        # POST /api/v1/notifications/devices failed or never ran).
+        logger.warning(
+            "No device tokens for callee %s, so call %s was not pushed",
+            callee_id,
+            call["id"],
+        )
         return 0
 
     payload = {
@@ -180,8 +200,15 @@ def ring_callee(client: Client, call: dict, caller_name: str) -> int:
                 payload,
             )
             delivered += 1
-        except PushNotConfigured:
+        except PushNotConfigured as exc:
+            logger.warning("Push is not configured, cannot ring callee: %s", exc)
             return delivered
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "Push to one device of callee %s failed (call %s): %s",
+                callee_id,
+                call["id"],
+                exc,
+            )
             continue
     return delivered
